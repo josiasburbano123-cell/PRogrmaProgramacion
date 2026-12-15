@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sistema académico</title>
+  <style>
+    :root { --bg:#f5f6fa; --card:#fff; --text:#1f2430; --muted:#6b7280; --line:#e5e7eb;
+            --ok:#15803d; --okbg:#dcfce7; --bad:#b91c1c; --badbg:#fee2e2; --accent:#2563eb; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#12151c; --card:#1b1f2a; --text:#e8eaf0; --muted:#9aa3b2; --line:#2c3242;
+              --ok:#86efac; --okbg:#14361f; --bad:#fca5a5; --badbg:#3d1616; --accent:#60a5fa; }
+    }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--text); }
+    main { max-width:960px; margin:0 auto; padding:24px 16px 48px; }
+    h1 { margin:0 0 16px; font-size:1.5rem; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:20px; }
+    form.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; }
+    label { display:flex; flex-direction:column; font-size:.85rem; color:var(--muted); gap:4px; }
+    input { padding:10px; border:1px solid var(--line); border-radius:8px; font-size:1rem;
+            background:var(--bg); color:var(--text); }
+    .full { grid-column:1/-1; }
+    button { padding:10px 18px; border:0; border-radius:8px; font-size:1rem; cursor:pointer;
+             background:var(--accent); color:#fff; }
+    button.sec { background:transparent; color:var(--bad); border:1px solid var(--line); }
+    .msg { padding:10px 14px; border-radius:8px; margin-bottom:14px; }
+    .error { background:var(--badbg); color:var(--bad); }
+    .aviso { background:#fef9c3; color:#854d0e; }
+    .table-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; font-size:.92rem; }
+    th, td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+    th { color:var(--muted); font-weight:600; }
+    .badge { padding:3px 10px; border-radius:999px; font-size:.8rem; font-weight:600; }
+    .Aprobado { background:var(--okbg); color:var(--ok); }
+    .Reprobado { background:var(--badbg); color:var(--bad); }
+    .totales { display:flex; gap:12px; flex-wrap:wrap; margin-top:16px; }
+    .totales div { flex:1; min-width:140px; text-align:center; padding:12px; border:1px solid var(--line); border-radius:10px; }
+    .totales strong { display:block; font-size:1.6rem; }
+    .vacio { color:var(--muted); text-align:center; padding:16px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Sistema académico</h1>
+
+  <section class="card">
+    {% if error %}<div class="msg error">{{ error }}</div>{% endif %}
+    {% if aviso %}<div class="msg aviso">{{ aviso }}</div>{% endif %}
+
+    <form class="grid" method="post" action="{{ url_for('agregar') }}">
+      <label class="full">Nombre y apellido
+        <input type="text" name="nombre" value="{{ form.get('nombre','') }}" required>
+      </label>
+      <label>Nota de medio ciclo (0-10)
+        <input type="number" step="any" min="0" max="10" name="medio" id="medio" value="{{ form.get('medio','') }}" required>
+      </label>
+      <label>Nota de fin de ciclo (0-10)
+        <input type="number" step="any" min="0" max="10" name="fin" id="fin" value="{{ form.get('fin','') }}" required>
+      </label>
+      <label>Puntaje de asistencia (0-100)
+        <input type="number" step="any" min="0" max="100" name="asistencia" id="asistencia" value="{{ form.get('asistencia','') }}" required>
+      </label>
+      <label id="campo-rec" style="display:{{ 'flex' if pedir_recuperacion else 'none' }}">Nota de recuperación (0-10)
+        <input type="number" step="any" min="0" max="10" name="recuperacion" id="recuperacion" value="{{ form.get('recuperacion','') }}">
+      </label>
+      <div class="full">
+        <button type="submit">Agregar estudiante</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2 style="margin-top:0;font-size:1.1rem">Resultados</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>#</th><th>Estudiante</th><th>Medio</th><th>Fin</th><th>Asistencia</th>
+              <th>Promedio</th><th>Recuperación</th><th>Estado</th><th>Detalle</th></tr>
+        </thead>
+        <tbody>
+          {% for e in estudiantes %}
+          <tr>
+            <td>{{ loop.index }}</td>
+            <td>{{ e.nombre }}</td>
+            <td>{{ '%g' % e.medio }}</td>
+            <td>{{ '%g' % e.fin }}</td>
+            <td>{{ '%g' % e.asistencia }}</td>
+            <td>{{ '%.2f' % e.promedio if e.promedio is not none else '—' }}</td>
+            <td>{{ '%g' % e.recuperacion if e.recuperacion is not none else '—' }}</td>
+            <td><span class="badge {{ e.estado }}">{{ e.estado }}</span></td>
+            <td>{{ e.detalle }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="9" class="vacio">Aún no hay estudiantes ingresados.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="totales">
+      <div><strong>{{ totales.total }}</strong>Ingresados</div>
+      <div><strong>{{ totales.aprobados }}</strong>Aprobados</div>
+      <div><strong>{{ totales.reprobados }}</strong>Reprobados</div>
+    </div>
+
+    {% if estudiantes %}
+    <form method="post" action="{{ url_for('reiniciar') }}" style="margin-top:16px">
+      <button class="sec" type="submit">Reiniciar lista</button>
+    </form>
+    {% endif %}
+  </section>
+</main>
+
+<script>
+  // Muestra el campo de recuperación solo cuando corresponde (asistencia >= 75 y 4 <= promedio < 7).
+  const medio = document.getElementById('medio');
+  const fin = document.getElementById('fin');
+  const asistencia = document.getElementById('asistencia');
+  const campo = document.getElementById('campo-rec');
+  const rec = document.getElementById('recuperacion');
+
+  function actualizar() {
+    const m = parseFloat(medio.value), f = parseFloat(fin.value), a = parseFloat(asistencia.value);
+    if (isNaN(m) || isNaN(f) || isNaN(a)) return;
+    const necesita = a >= 75 && ((m + f) / 2) >= 4 && ((m + f) / 2) < 7;
+    campo.style.display = necesita ? 'flex' : 'none';
+    rec.required = necesita;
+    if (!necesita) rec.value = '';
+  }
+  [medio, fin, asistencia].forEach(el => el.addEventListener('input', actualizar));
+  actualizar();
+</script>
+</body>
+</html>
